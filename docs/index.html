@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoT-0 FINAL — Root-of-Trust Attestation System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#111; --muted:#555; --rule:#ccc; --link:#7a1515; }
+  html { font-size: 19px; }
+  body {
+    font-family: "EB Garamond", Georgia, "Times New Roman", serif;
+    color: var(--ink); background: #fff; line-height: 1.55;
+    margin: 0; padding: 0 1.2rem;
+  }
+  .paper { max-width: 680px; margin: 0 auto; padding: 4rem 0 6rem; }
+  .title { text-align: center; font-size: 2rem; font-weight: 700; line-height: 1.25; margin: 0 0 0.4rem; }
+  .subtitle { text-align: center; font-size: 1.05rem; color: var(--muted); font-style: italic; margin: 0 0 0.8rem; }
+  .author { text-align: center; font-size: 1rem; margin-bottom: 0.2rem; }
+  .affil { text-align: center; font-size: 0.9rem; color: var(--muted); margin-bottom: 2.4rem; }
+  h2 { font-size: 1.2rem; font-weight: 700; margin: 2.4rem 0 0.6rem; }
+  h2 .num { margin-right: 0.6rem; }
+  p { margin: 0 0 0.9rem; text-align: justify; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  figure { margin: 1.6rem 0; text-align: center; }
+  figure img { max-width: 100%; border: 1px solid var(--rule); }
+  figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+  figcaption .fnum { font-weight: 700; }
+  .video { width: 100%; aspect-ratio: 16/9; border: 1px solid var(--rule);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-style: italic; font-size: 0.95rem; text-align: center; background:#fafafa; }
+  iframe { width: 100%; aspect-ratio: 16/9; border: 1px solid var(--rule); }
+  code, .mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 0.82em; }
+  .refs { font-size: 0.9rem; }
+  .refs a { display: block; margin: 0.2rem 0; }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 2.6rem 0; }
+  footer { text-align: center; font-size: 0.82rem; color: var(--muted); margin-top: 3rem; }
+</style>
+</head>
+<body>
+<div class="paper">
+
+  <div class="title">RoT-0: A Real-Time Root-of-Trust<br>Attestation System</div>
+  <div class="subtitle">Continuous attestation with fail-secure tamper response</div>
+  <div class="author">Rafeed Khan</div>
+  <div class="affil">EEE4775 Real-Time Systems · Summer 2026 · ESP32-S3 / FreeRTOS</div>
+
+  <h2><span class="num">1</span>Demo</h2>
+  <iframe src="https://www.youtube.com/embed/-ykAg7UgMBo" allowfullscreen></iframe>
+  <p style="text-align:center;font-size:0.88rem;color:var(--muted);margin-top:0.5rem;">
+    Live simulation: <span class="mono">KHAN-FINAL-RTS26Summer</span> on Wokwi.
+  </p>
+
+  <h2><span class="num">2</span>Overview</h2>
+  <p>RoT-0 is a root-of-trust attestation system that latches into a revoked state on tamper, built to
+  demonstrate real-time integrity monitoring and graceful degradation for a hardware-security role.
+  The pipeline moves in these stages: a tamper poller samples the line and enqueues readings, the digest stage
+  pops and measures each sample, an event group waits for both stages to signal, and a task notification
+  then wakes the audit responder to commit the cycle to the attestation log. The pipeline runs on Core&nbsp;1; the monitor runs on Core&nbsp;0.</p>
+  <p>On assertion of the tamper line the device latches into a <em>revoked</em> state. The LED holds
+  solid, the digest samples are marked untrusted, the audit stage refuses to commit, and the web page reports
+  <span class="mono">STATUS: UNSAFE</span>. The device holds the revoked state until it is power cycled, which mirrors real
+  attestation hardware that will not silently re-establish trust after a breach.</p>
+
+  <h2><span class="num">3</span>System architecture</h2>
+  <figure>
+    <img src="assets/system-diagram.jpg" alt="RoT-0 dual-core system architecture">
+  </figure>
+  <p>Data flows one way through the Core&nbsp;1 pipeline: the producer samples the tamper line and pushes
+  each reading into a depth-8 queue, the digest stage pops and measures it, and an event group releases
+  the coordinator only once both the produced and processed bits are set, which then notifies the audit
+  responder to commit the cycle. Control comes from two sources: the periodic task schedule that drives
+  that pipeline, and the asynchronous tamper ISR on GPIO&nbsp;18, which latches the
+  <span class="mono">integrity_valid</span> flag every task reads. Core&nbsp;0 stays off the real-time
+  path entirely, only observing shared state to serve the web or serial monitor, so the network layer can
+  never stall the pipeline.</p>
+
+  <h2><span class="num">4</span>Real-time analysis</h2>
+  <p>Task periods, measured worst-case execution times, per-task utilisation, and the schedulability
+  argument (Rate-Monotonic and EDF) are documented separately, along with the hazard analysis and its
+  mapping to industry standards.</p>
+  <div class="refs">
+    <a href="task-table.md">▸ Task table &amp; WCET evidence</a>
+    <a href="hazard-analysis.md">▸ Hazard analysis &amp; standard mapping</a>
+  </div>
+
+  <h2><span class="num">5</span>Reproducing</h2>
+  <p>Open the Wokwi project and run it. Set <span class="mono">USE_WEBSERVER 1</span> for the web monitor
+  or <span class="mono">0</span> for the serial monitor. Pressing the tamper button (GPIO&nbsp;18) triggers
+  the latched revocation. The system builds on the five-app RoT-0 series: App&nbsp;5's dual-core IPC
+  pipeline is the spine, with App&nbsp;1's heartbeat LED and web monitor, App&nbsp;2's WCET
+  instrumentation, and App&nbsp;3's wake-latency harness integrated under one theme.</p>
+  <div class="refs">
+    <a href="https://wokwi.com/projects/471089729695811585">▸ Wokwi simulation</a>
+    <a href="https://github.com/BigManRaffa/KHAN-FINAL-RTS26Summer">▸ Source repository</a>
+  </div>
+
+  <h2><span class="num">6</span>Reflection</h2>
+  <p>What I would do differently is the WCET measurement. I measured execution time with
+  <span class="mono">ESP_LOGI</span> inside the timed block, and the numbers came out as 19&ndash;22&nbsp;ms,
+  and the LED was quite slow in general. I believe I was measuring the UART blocking, something that was
+  making it slow, not the actual compute. If I did it again, I would separate the measurement from the
+  logging and time only the compute work, or I would measure it on real hardware instead of Wokwi where
+  serial isn't the bottleneck. I also would try and manage my time better, because I over-integrated at
+  first and tried to merge all five apps.</p>
+  <p>What was harder than expected was deciding what "graceful degradation" should mean for a
+  root-of-trust device. It's easy to make an LED change color, but it's harder to make the degraded
+  behavior correct. I decided to go with a "keep running but stop trusting" approach, because a device
+  that halts can't report the breach. That design question was much harder than any of the coding, in my
+  opinion.</p>
+  <p>The most valuable thing I learned was that logging with <span class="mono">ESP_LOGI</span> isn't
+  free in terms of hardware resources. It crashed my LED task with a stack overflow until I bumped the
+  stack to 4096, and I also believe it was the reason my WCET numbers were 22&nbsp;ms instead of
+  microseconds. It reminded me that for embedded and real-time systems you really have to account for the
+  smallest things and how they eat your resources.</p>
+
+  <hr>
+  <footer>Rafeed Khan - EEE4775 Real-Time Systems</footer>
+
+</div>
+</body>
+</html>
